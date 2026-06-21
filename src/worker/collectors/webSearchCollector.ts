@@ -4,71 +4,64 @@ import type { CollectedItem } from '../../types/index.js';
 
 const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
 
-type SearchResult = { type: 'web_search_result'; url: string; title: string; encrypted_content: string };
-
 export async function collectWebSearch(query: string): Promise<CollectedItem[]> {
+  // Просим Claude найти статьи и вернуть их строго в JSON
   const response = await client.messages.create({
     model: 'claude-sonnet-4-6',
-    max_tokens: 1024,
+    max_tokens: 2048,
     tools: [{ type: 'web_search_20250305', name: 'web_search' } as any],
     messages: [
       {
         role: 'user',
-        content: `Найди последние новости и публикации по теме: "${query}". Используй поиск и верни результаты.`,
+        content: `Найди 5-10 последних новостей и публикаций по теме: "${query}".
+
+После поиска верни ТОЛЬКО JSON-массив найденных статей в формате:
+[
+  {
+    "title": "заголовок статьи",
+    "url": "https://...",
+    "summary": "краткое описание 1-2 предложения",
+    "publishedAt": "дата если известна",
+    "sourceName": "название сайта"
+  }
+]
+
+Ничего кроме JSON не пиши.`,
       },
     ],
   });
 
-  const items: CollectedItem[] = [];
+  // Извлекаем текст из последнего сообщения ответа
+  const text = response.content
+    .filter((b) => b.type === 'text')
+    .map((b) => (b as { type: 'text'; text: string }).text)
+    .join('');
 
-  for (const block of response.content) {
-    if (block.type === 'tool_result' || block.type === 'tool_use') continue;
-    // Извлекаем результаты поиска из tool_result блоков
+  if (!text.trim()) return [];
+
+  // Ищем JSON-массив в ответе
+  const match = text.match(/\[[\s\S]*\]/);
+  if (!match) return [];
+
+  try {
+    const parsed = JSON.parse(match[0]) as Array<{
+      title?: string;
+      url?: string;
+      summary?: string;
+      publishedAt?: string;
+      sourceName?: string;
+    }>;
+
+    return parsed
+      .filter((r) => r.title && r.url)
+      .map((r) => ({
+        title: r.title!,
+        url: r.url!,
+        summary: r.summary,
+        publishedAt: r.publishedAt,
+        sourceName: r.sourceName ?? new URL(r.url!).hostname,
+      }));
+  } catch {
+    return [];
   }
-
-  // Результаты поиска находятся во входящих сообщениях tool_result
-  // Anthropic возвращает их в content блоках типа 'web_search_result'
-  for (const block of response.content) {
-    if ((block as any).type === 'web_search_result') {
-      const r = block as unknown as SearchResult;
-      items.push({
-        title: r.title,
-        url: r.url,
-        sourceName: new URL(r.url).hostname,
-      });
-    }
-  }
-
-  // Если результаты не в content — делаем второй запрос чтобы получить структурированный список
-  if (items.length === 0) {
-    const followUp = await client.messages.create({
-      model: 'claude-sonnet-4-6',
-      max_tokens: 2048,
-      tools: [{ type: 'web_search_20250305', name: 'web_search' } as any],
-      messages: [
-        { role: 'user', content: `Найди последние новости по теме: "${query}". Используй поиск.` },
-        { role: 'assistant', content: response.content },
-        {
-          role: 'user',
-          content: 'Перечисли найденные статьи в формате JSON: [{"title":"...","url":"...","summary":"..."}]',
-        },
-      ],
-    });
-
-    for (const block of followUp.content) {
-      if (block.type !== 'text') continue;
-      const match = block.text.match(/\[[\s\S]*\]/);
-      if (!match) continue;
-      try {
-        const parsed = JSON.parse(match[0]) as Array<{ title: string; url: string; summary?: string }>;
-        for (const r of parsed) {
-          if (r.title && r.url) {
-            items.push({ title: r.title, url: r.url, summary: r.summary, sourceName: 'web_search' });
-          }
-        }
-      } catch { /* не JSON — пропускаем */ }
-    }
-  }
-
-  return items;
 }
