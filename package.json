@@ -9,7 +9,7 @@
     "dev:web": "vite --config src/web/vite.config.ts",
     "dev:worker": "tsx src/worker/runDailyDigest.ts",
     "build:web": "vite build --config src/web/vite.config.ts",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && vite build --config src/web/vite.config.ts",
     "start:bot": "node dist/bot/index.js",
     "start:api": "node dist/api/index.js",
     "start:worker": "node dist/worker/runDailyDigest.js",

@@ -155,9 +155,12 @@ export async function handleSourceTypeCallback(ctx: Context, sourceType: SourceT
   drafts.set(telegramId, { step: 'awaiting_source_value', topicId: draft.topicId, sourceType });
 
   const prompts: Record<SourceType, string> = {
-    rss: 'Пришлите ссылку на RSS-фид (например, RSS новостного раздела сайта):',
-    news_api: 'Введите ключевые слова для поиска в новостях (например: "недвижимость Алматы цены"):',
-    web_search: 'Введите поисковый запрос для общего веб-поиска по теме:',
+    rss: 'Пришлите ссылку на RSS-фид:',
+    news_api: 'Введите ключевые слова для поиска в новостях:',
+    web_search: 'Введите поисковый запрос:',
+    telegram_channel: 'Введите имя канала без @ (например: tengrinews_kz):',
+    youtube: 'Введите ссылку на YouTube-канал:',
+    reddit: 'Введите название сабреддита (например: r/Kazakhstan):',
   };
   await ctx.reply(prompts[sourceType]);
 }

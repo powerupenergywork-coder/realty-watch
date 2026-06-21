@@ -6,10 +6,10 @@ export type DigestRun = { id: number; runDate: string; itemsFound: number; statu
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(path, { credentials: 'include', ...options, headers: { 'Content-Type': 'application/json', ...options?.headers } });
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.error ?? `Ошибка ${res.status}`);
+    const body = await res.json().catch(() => ({})) as Record<string, string>;
+    throw new Error(body['error'] ?? `Ошибка ${res.status}`);
   }
-  return res.json();
+  return res.json() as Promise<T>;
 }
 
 export const api = {
