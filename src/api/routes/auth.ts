@@ -6,6 +6,20 @@ import type { TelegramAuthData } from '../middleware/verifyTelegram.js';
 
 export const authRouter = Router();
 
+// Только для локальной разработки — в продакшне недоступен
+authRouter.post('/dev-login', async (req, res) => {
+  if (process.env.NODE_ENV === 'production') {
+    res.status(404).json({ error: 'Not found' });
+    return;
+  }
+  const { id, username } = req.body as { id?: number; username?: string };
+  const telegramId = id ?? 123456789;
+  const user = await getOrCreateUser(telegramId, username ?? 'testuser');
+  const token = createSessionToken(user.telegramId);
+  res.cookie('session', token, { httpOnly: true, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 24 * 30 });
+  res.json({ ok: true, user: { id: user.id, telegramId: user.telegramId, plan: user.plan } });
+});
+
 authRouter.post('/telegram', async (req, res) => {
   const data = req.body as TelegramAuthData;
 
