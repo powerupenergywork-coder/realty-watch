@@ -2,17 +2,23 @@ import { useState } from 'react';
 import { api, type Topic } from '../api.js';
 
 type Props = { onCreated: (topicId: number) => void; onBack: () => void };
-type SourceType = 'news_api' | 'rss' | 'web_search';
+type SourceType = 'news_api' | 'rss' | 'web_search' | 'telegram_channel' | 'youtube' | 'reddit';
 
 const SOURCE_LABELS: Record<SourceType, string> = {
-  news_api: 'Новости (по ключевым словам)',
-  rss: 'RSS-лента',
-  web_search: 'Веб-поиск',
+  news_api: '📰 Новостные сайты (NewsAPI)',
+  rss: '🔗 RSS-лента',
+  web_search: '🔎 Веб-поиск',
+  telegram_channel: '✈️ Telegram-канал',
+  youtube: '▶️ YouTube-канал',
+  reddit: '🟠 Reddit',
 };
 const SOURCE_PLACEHOLDER: Record<SourceType, string> = {
-  news_api: 'Например: недвижимость Алматы цены',
-  rss: 'Ссылка на RSS-фид, например https://site.kz/rss',
-  web_search: 'Поисковый запрос, например: ТОО Ромашка новости',
+  news_api: 'Ключевые слова, например: недвижимость Алматы цены',
+  rss: 'Ссылка на RSS, например: https://tengrinews.kz/rss/',
+  web_search: 'Поисковый запрос, например: ТОО Ромашка новости 2024',
+  telegram_channel: 'Имя канала без @, например: tengrinews_kz',
+  youtube: 'Ссылка на канал, например: https://youtube.com/@channel',
+  reddit: 'Название сабреддита, например: r/Kazakhstan',
 };
 
 export function NewTopicPage({ onCreated, onBack }: Props) {
@@ -59,7 +65,12 @@ export function NewTopicPage({ onCreated, onBack }: Props) {
     if (!sourceValue.trim() || !topic) return;
     setAddingSource(true);
     try {
-      const config = sourceType === 'rss' ? { url: sourceValue.trim() } : { query: sourceValue.trim() };
+      const config =
+        sourceType === 'rss' || sourceType === 'youtube'
+          ? { url: sourceValue.trim() }
+          : sourceType === 'telegram_channel'
+          ? { channel: sourceValue.trim() }
+          : { query: sourceValue.trim() };
       await api.addSource(topic.id, { type: sourceType, config });
       setSources(prev => [...prev, { type: sourceType, value: sourceValue.trim() }]);
       setSourceValue('');
